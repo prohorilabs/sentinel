@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SENTINEL</title>
+<meta name="claude:search" content="SENTINEL is a browser log analyzer from Prohori Labs, a small SIEM-style tool. You load Linux login logs, web server access logs or Windows Security events, and it flags brute-force logins, web attacks like SQL injection, new admin accounts and wiped logs. It shows findings by severity, attacking addresses with risk scores, an event timeline and a MITRE ATT&amp;CK map, in a mint and black security-dashboard design.">
+<meta name="description" content="A free, open-source log analyzer from Prohori Labs. Load server logs, find attacks, see a timeline and map findings to MITRE ATT&amp;CK. Runs entirely in your browser.">
+<meta name="theme-color" content="#111312">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="https://prohorilabs.github.io/" aria-label="Prohori Labs home">
+      <svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 52 13.5V30c0 13-8.5 22.5-20 27-11.5-4.5-20-14-20-27V13.5z" class="mk-s"/><path d="M19 31c3.5-6 8-9 13-9s9.5 3 13 9c-3.5 6-8 9-13 9s-9.5-3-13-9z" class="mk-e"/><circle cx="32" cy="31" r="5" class="mk-s"/></svg>
+      <span class="name">SENTINEL <small>by Prohori Labs</small></span>
+    </a>
+    <nav aria-label="Sections">
+      <a href="#analyze">Analyze</a>
+      <a href="#findings">Findings</a>
+      <a href="#sources">Sources</a>
+      <a href="#timeline">Timeline</a>
+      <a href="#attack">ATT&amp;CK</a>
+      <a href="#rules">Rules</a>
+      <a href="#learn">Learn</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+  <section class="band hero" id="analyze" aria-labelledby="an-h">
+    <div class="wrap">
+      <div class="intro">
+        <h1 id="an-h">SENTINEL</h1>
+        <p class="lede">Load your server logs and find the attacks hiding in them: password guessing, web attacks, new admin accounts, wiped logs. Everything runs in your browser. Your logs never leave your device.</p>
+        <p class="ver"><span class="tag">v0.1</span> Stage 1 reads log files you load. Live collection from servers comes in a later stage. <a href="#learn">More</a></p>
+      </div>
+
+      <div class="loader">
+        <div class="load-actions">
+          <button type="button" class="btn primary" id="sampleBtn">Try the sample attack</button>
+          <label class="btn file-btn">Choose log files<input type="file" id="fileInput" multiple accept=".log,.txt,.json,.jsonl,.ndjson,.csv,text/*,application/json"></label>
+          <button type="button" class="btn ghost" id="clearBtn" hidden>Clear all</button>
+        </div>
+        <p class="tiny">Reads Linux login logs (auth.log, secure), web server access logs (nginx, Apache), and Windows Security events saved as JSON or CSV. You can also drop files anywhere on this box.</p>
+
+        <details class="paste" id="pasteBox">
+          <summary>Or paste log lines</summary>
+          <label for="pasteInput" class="sr">Log lines</label>
+          <textarea id="pasteInput" rows="6" spellcheck="false" autocomplete="off" placeholder="Dec 20 02:45:01 web01 sshd[3100]: Failed password for root from 198.51.100.23 port 51822 ssh2"></textarea>
+          <div class="actions"><button type="button" class="btn" id="pasteBtn">Analyze pasted lines</button></div>
+        </details>
+
+        <ul class="files" id="fileList" aria-label="Loaded logs"></ul>
+        <p class="err" id="loadErr" role="alert"></p>
+
+        <div class="tzrow">
+          <label for="tzSelect">Time zone</label>
+          <select id="tzSelect"></select>
+          <span class="tiny">Used to show times, and for logs that don't say their own time zone.</span>
+        </div>
+      </div>
+
+      <div class="summary" id="summary" hidden aria-live="polite">
+        <div class="stat"><b id="sEvents">0</b><span>events read</span></div>
+        <div class="stat"><b id="sFindings">0</b><span>findings</span></div>
+        <div class="stat sev-critical"><b id="sCritical">0</b><span>critical</span></div>
+        <div class="stat sev-high"><b id="sHigh">0</b><span>high</span></div>
+        <div class="stat sev-medium"><b id="sMedium">0</b><span>medium</span></div>
+        <div class="stat sev-low"><b id="sLow">0</b><span>low</span></div>
+        <p class="span tiny" id="sSpan"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band findings" id="findings" aria-labelledby="fi-h">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 id="fi-h">Findings</h2>
+        <div class="exports" id="exports" hidden>
+          <button type="button" class="btn small" id="exportJson">Download JSON</button>
+          <button type="button" class="btn small" id="exportCsv">Download CSV</button>
+        </div>
+      </div>
+      <p class="empty" id="fiEmpty">Load a log above, or try the sample attack, to see what SENTINEL finds.</p>
+      <div class="chips" id="sevFilter" role="group" aria-label="Filter by severity" hidden></div>
+      <ol class="cards" id="findingList"></ol>
+    </div>
+  </section>
+
+  <section class="band sources" id="sources" aria-labelledby="so-h">
+    <div class="wrap">
+      <h2 id="so-h">Sources</h2>
+      <p class="sub">Every address that set off a rule, with a risk score and the attack stages it reached. Actions taken after a login, like sudo or new accounts, are linked back to the address that logged in.</p>
+      <p class="empty" id="soEmpty">Nothing yet.</p>
+      <ol class="srcs" id="sourceList"></ol>
+    </div>
+  </section>
+
+  <section class="band timeline" id="timeline" aria-labelledby="tl-h">
+    <div class="wrap">
+      <h2 id="tl-h">Timeline</h2>
+      <p class="empty dark" id="tlEmpty">Nothing yet.</p>
+      <div id="tlBody" hidden>
+        <figure class="hist">
+          <svg id="histSvg" role="img" aria-labelledby="histCap"></svg>
+          <figcaption id="histCap" class="tiny">Events over time. Mint shows events that set off a rule. Tap a bar to see only that period.</figcaption>
+        </figure>
+        <div class="tl-controls">
+          <label class="check"><input type="checkbox" id="flaggedOnly"> Only events that set off a rule</label>
+          <label for="tlSearch" class="sr">Search events</label>
+          <input type="search" id="tlSearch" placeholder="Search: an address, a user, a word" autocomplete="off" spellcheck="false">
+          <button type="button" class="chip-x" id="tlClear" hidden>Clear filters</button>
+        </div>
+        <p class="tiny count" id="tlCount"></p>
+        <ol class="events" id="eventList"></ol>
+        <button type="button" class="btn more" id="tlMore" hidden>Show more</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="band attack" id="attack" aria-labelledby="at-h">
+    <div class="wrap">
+      <h2 id="at-h">MITRE ATT&amp;CK map</h2>
+      <p class="sub">ATT&amp;CK is a public catalogue of how real attackers work, sorted by goal. Lit tiles are techniques found in your logs. Dim tiles are techniques SENTINEL watches for. Each tile links to its page on attack.mitre.org.</p>
+      <div class="matrix" id="matrix"></div>
+    </div>
+  </section>
+
+  <section class="band rules" id="rules" aria-labelledby="ru-h">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 id="ru-h">Rules</h2>
+        <button type="button" class="btn small" id="resetRules">Reset to defaults</button>
+      </div>
+      <p class="sub">Each rule looks for one kind of attack. Turn rules off or change their limits; results update straight away and your choices are saved in this browser.</p>
+      <ul class="rule-list" id="ruleList"></ul>
+    </div>
+  </section>
+
+  <section class="band learn" id="learn" aria-labelledby="le-h">
+    <div class="wrap">
+      <h2 id="le-h">Learn</h2>
+      <div class="learn-grid">
+        <div class="note">
+          <h3>How SENTINEL works</h3>
+          <p>A SIEM (security information and event management) system gathers logs from many machines and watches them for attacks. SENTINEL does the watching part in your browser.</p>
+          <p>It reads each line, turns it into a common event shape (time, machine, user, address, action), then runs its rules over all events together. That's how it can spot one address guessing passwords on one server and then running commands on another.</p>
+          <p>Log lines can contain attack code, so SENTINEL only ever shows them as plain text.</p>
+        </div>
+        <div class="note">
+          <h3>Get your own logs</h3>
+          <p><b>Linux logins:</b> <code>/var/log/auth.log</code> (Ubuntu, Debian) or <code>/var/log/secure</code> (Fedora, CentOS). On systems with only journald: <code>journalctl -u ssh --since yesterday &gt; auth.log</code></p>
+          <p><b>Web server:</b> <code>/var/log/nginx/access.log</code> or <code>/var/log/apache2/access.log</code>.</p>
+          <p><b>Windows:</b> in PowerShell as admin:<br><code>Get-WinEvent -LogName Security -MaxEvents 5000 | Select-Object TimeCreated,Id,MachineName,Message | ConvertTo-Json | Out-File security.json</code><br>Or in Event Viewer, Security, Save All Events As, CSV.</p>
+        </div>
+        <div class="note warn">
+          <h3>What stage 1 can't do yet</h3>
+          <p>It only sees the logs you load, at the moment you load them. It doesn't collect logs from servers live, store them, or alert you at night. That needs a small server program, planned for a later stage. SENTINEL's event format is already built so that part can plug in.</p>
+          <p>Only analyze logs from systems you own or have permission to look at.</p>
+        </div>
+      </div>
+      <div class="selfcheck">
+        <button type="button" class="btn" id="selfCheckBtn">Run self-check</button>
+        <span class="tiny">Runs every rule on the built-in sample and checks that each one fires.</span>
+        <ul class="checks" id="checkList"></ul>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p>SENTINEL v0.1 · Open source under the MIT License · © 2026 Prohori Labs · ATT&amp;CK is a registered trademark of The MITRE Corporation</p>
+    <p><a href="https://prohorilabs.github.io/">prohorilabs.github.io</a> · <a href="https://github.com/prohorilabs">github.com/prohorilabs</a></p>
+  </div>
+</footer>
+
+<script src="engine.js"></script>
+<script src="samples.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
